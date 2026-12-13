@@ -1,0 +1,8 @@
+.page{max-width:1220px;margin:auto;padding:26px 20px 48px;color:#e8edf7}
+.page nav{display:flex;gap:18px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid #333d58}
+.page a{color:#adc6eb;text-decoration:none}.page a[aria-current]{color:#9aebbe}
+.page header{margin:32px 0 22px}.page h1{font-size:clamp(2rem,6vw,3.25rem);margin:.2em 0}.page p{color:#aab7d1}.label{font-size:.74rem;letter-spacing:.15em;font-weight:700}
+.form{display:grid;grid-template-columns:minmax(200px,1fr) minmax(160px,260px) auto;gap:12px;align-items:end;background:#192238;padding:18px;border:1px solid #37435f;border-radius:12px}
+.form label{display:grid;gap:7px;font-size:.85rem}.form input,.form button{height:42px;padding:0 11px;border:1px solid #495776;border-radius:7px;background:#111a2c;color:#f5f8ff;font:inherit;min-width:0}.form button{background:#9aebbe;color:#112924;font-weight:800;cursor:pointer}.form button:disabled{opacity:.6}
+.results{margin-top:24px}.scroll{overflow:auto}.results table{width:100%;border-collapse:collapse;font-size:.87rem}.results td,.results th{padding:12px;text-align:left;border-bottom:1px solid #333d58}.results th{color:#aab7d1;white-space:nowrap}.results small{display:block;color:#aab7d1}.results td[data-status=candidate]{color:#9aebbe}.results td[data-status=missing],.page .error{color:#ffca95}.page footer{margin-top:24px;color:#aab7d1;font-size:.85rem}
+@media(max-width:680px){.form{grid-template-columns:1fr}.page{padding:18px 13px 32px}}
