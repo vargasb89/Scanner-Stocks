@@ -36,28 +36,12 @@ for(let i=0;i<460;i++){
   const d=new Date(Date.parse(to+"T00:00:00Z")-i*86400000);
   if(d.getUTCDay()!==0&&d.getUTCDay()!==6)tradingDays.push(d.toISOString().slice(0,10));
 }
-for(const day of tradingDays.filter(d=>!listed.has(d))){
-  const x=await data("/v2/aggs/grouped/locale/us/market/stocks/"+day,{adjusted:true,include_otc:false});if(!x)break;
-  const rows=(x.results??[]).filter(b=>typeof b.T==="string"&&[b.o,b.h,b.l,b.c,b.v].every(Number.isFinite));
-  if(rows.length){
-    const payload=rows.map(b=>({ticker:b.T,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
-    await sql`INSERT INTO builder_market_bars (ticker,day,o,h,l,c,v)
-      SELECT ticker,${day}::date,o,h,l,c,v FROM jsonb_to_recordset(${JSON.stringify(payload)}::jsonb)
-      AS x(ticker text,o numeric,h numeric,l numeric,c numeric,v numeric)
-      ON CONFLICT(ticker,day) DO UPDATE SET o=EXCLUDED.o,h=EXCLUDED.h,l=EXCLUDED.l,c=EXCLUDED.c,v=EXCLUDED.v`;
-  }
-  if(!rows.length&&x.resultsCount!==0)stop("Respuesta de velas incompleta; no se marca el día.");
-  await sql`INSERT INTO builder_market_sessions(day,state,symbols) VALUES(${day},${rows.length?"closed":"holiday"},${rows.length}) ON CONFLICT(day) DO NOTHING`;
-  listed.add(day);
-}
 if(calls<maxCalls){
   const ref=await sql`SELECT asof::text AS "asOf" FROM builder_census_run WHERE asof >= ${to}::date-7 ORDER BY asof DESC LIMIT 1`;
   let asOf=ref[0]?.asOf??null;
   if(!asOf){
-    const entry=await sql`SELECT max(day)::text AS day FROM builder_market_sessions WHERE state='closed'`;
-    asOf=entry[0]?.day??null;
-    if(!asOf)stop("No hay rueda cerrada de referencia.");
-    let path="/v3/reference/tickers",params={market:"stocks",type:"CS",locale:"us",active:true,date:asOf,limit:1000},roster=new Map();
+    asOf=to;
+    let path="/v3/reference/tickers",params={market:"stocks",type:"CS",active:true,date:asOf,limit:1000},roster=new Map();
     do {
       const x=await data(path,params);if(!x){path=null;roster=null;break;}
       for(const row of x.results??[])if(row.type==="CS"&&row.locale==="us"&&row.market==="stocks"&&row.ticker&&row.primary_exchange&&row.primary_exchange!=="OTC")roster.set(row.ticker,{ticker:row.ticker,name:row.name});
@@ -79,5 +63,28 @@ if(calls<maxCalls){
       await sql`UPDATE builder_census SET market_cap=${valid?cap:null},state=${valid?"ready":"unknown"} WHERE asof=${asOf} AND ticker=${ticker}`;
     }
   }
+}
+const [complete]=await sql`SELECT r.asof::text AS "asOf",r.expected,
+   count(c.ticker)::int AS seen,count(*) FILTER(WHERE c.state='pending')::int AS pending
+   FROM builder_census_run r LEFT JOIN builder_census c USING(asof)
+   WHERE r.asof >= ${to}::date-7 GROUP BY r.asof,r.expected ORDER BY r.asof DESC LIMIT 1`;
+if(complete&&complete.seen===complete.expected&&complete.pending===0){
+const universe=await sql`SELECT ticker FROM builder_census WHERE asof=${complete.asOf} AND state='ready' AND market_cap>500000000`;
+const eligible=new Set(universe.map(r=>r.ticker));
+if(!eligible.size)stop("No se verificaron símbolos elegibles.");
+for(const day of tradingDays.filter(d=>!listed.has(d))){
+  const x=await data("/v2/aggs/grouped/locale/us/market/stocks/"+day,{adjusted:true,include_otc:false});if(!x)break;
+  const rows=(x.results??[]).filter(b=>typeof b.T==="string"&&[b.o,b.h,b.l,b.c,b.v].every(Number.isFinite));
+  if(rows.length){
+    const payload=rows.filter(b=>eligible.has(b.T)).map(b=>({ticker:b.T,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v}));
+    await sql`INSERT INTO builder_market_bars (ticker,day,o,h,l,c,v)
+      SELECT ticker,${day}::date,o,h,l,c,v FROM jsonb_to_recordset(${JSON.stringify(payload)}::jsonb)
+      AS x(ticker text,o numeric,h numeric,l numeric,c numeric,v numeric)
+      ON CONFLICT(ticker,day) DO UPDATE SET o=EXCLUDED.o,h=EXCLUDED.h,l=EXCLUDED.l,c=EXCLUDED.c,v=EXCLUDED.v`;
+  }
+  if(!rows.length&&(x.resultsCount??x.queryCount)!==0)stop("Respuesta de velas incompleta; no se marca el día.");
+  await sql`INSERT INTO builder_market_sessions(day,state,symbols) VALUES(${day},${rows.length?"closed":"holiday"},${rows.length}) ON CONFLICT(day) DO NOTHING`;
+  listed.add(day);
+}
 }
 console.log(JSON.stringify({providerCalls:calls,businessDatesLoaded:tradingDays.filter(d=>listed.has(d)).length,businessDatesTarget:tradingDays.length,to}));
