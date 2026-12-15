@@ -1,7 +1,6 @@
 // Run one worker against an isolated Neon Preview branch, never production.
 // SCANNER_IMPORT_ISOLATED_NEON=true node scripts/seed-scanner-universe.mjs [max-provider-calls]
-import { initializeUniverse, previewDb } from "../lib/scanner-universe.js";
-import { sessionCeiling } from "../lib/strategies/buy-the-dip-data.js";
+import { availableThrough, initializeUniverse, previewDb } from "../lib/scanner-universe.js";
 const stop=(m)=>{throw new Error(m);};
 if(process.env.SCANNER_IMPORT_ISOLATED_NEON!=="true"||process.env.VERCEL_ENV==="production")
   stop("Confirma conexión Neon aislada de Preview, no Production.");
@@ -11,8 +10,7 @@ const maxCalls=Number(process.argv[2]??20);
 if(!Number.isInteger(maxCalls)||maxCalls<1||maxCalls>5000)stop("El presupuesto debe ser de 1 a 5000 llamadas.");
 const sql=previewDb();
 await initializeUniverse(sql);
-const cutoff=sessionCeiling(new Date());
-const to=new Date(new Date(cutoff+"T00:00:00Z").getTime()-86400000).toISOString().slice(0,10);
+const to=availableThrough();
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 let calls=0,nextAt=0;
 async function data(path,params={}){
@@ -57,7 +55,7 @@ if(calls<maxCalls){
   if(asOf){
     const pending=await sql`SELECT ticker FROM builder_census WHERE asof=${asOf} AND state='pending' ORDER BY ticker LIMIT ${maxCalls-calls}`;
     for(const {ticker} of pending){
-      const x=await data("/v3/reference/tickers/"+encodeURIComponent(ticker));if(!x)break;
+      const x=await data("/v3/reference/tickers/"+encodeURIComponent(ticker),{date:asOf});if(!x)break;
       const cap=x.results?.market_cap;
       const valid=Number.isFinite(cap)&&cap>0;
       await sql`UPDATE builder_census SET market_cap=${valid?cap:null},state=${valid?"ready":"unknown"} WHERE asof=${asOf} AND ticker=${ticker}`;
