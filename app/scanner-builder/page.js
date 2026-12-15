@@ -33,12 +33,11 @@ export default function ScannerBuilder(){
    <p><button disabled={Boolean(stage)||!prompt.trim()} onClick={run}>Buscar acciones</button></p>
    {stage&&<p aria-live="polite">{stage}</p>}
    {rule&&<section><h2>{rule.ready?"Regla interpretada":"La regla necesita una aclaración"}</h2><p>{rule.notes}</p>
-     {rule.version===2&&rule.ready&&<details><summary>Ver la lógica exacta</summary><ol>
-       {rule.nodes.map((n,i)=><li key={i}>{describe(n)}{i===rule.root?" (condición final)":""}</li>)}
-     </ol></details>}</section>}
+     {rule.version===2&&rule.ready&&<><h3>Pseudocódigo</h3><pre style={{whiteSpace:"pre-wrap"}}>{rule.nodes.map((n,i)=>"#"+(i+1)+" = "+describe(n)).concat("COINCIDE si #"+(rule.root+1)).join("\n")}</pre></>}</section>}
    {error&&<p role="alert">{error}</p>}
    {result&&<section aria-live="polite"><h2>Resultados</h2>
-     {result.session&&<p>Rueda: {result.session} · Datos de Massive</p>}
+     {result.session&&<p>Rueda: {result.session} · Datos de Massive · Censo de capitalización: {result.coverage.asOf??"sin fecha"}</p>}
+     {result.session>="2026-12-07"&&<p>Desde el 7 de diciembre el volumen diario incluye 23 horas. Una condición que combine ambos regímenes queda sin datos comparables.</p>}
      {result.scanned===undefined?
        <p>El universo aún no está listo. {result.coverage.roster}/{result.coverage.expected} símbolos censados, {result.coverage.pending} pendientes de capitalización y {result.coverage.gaps} fechas pendientes. No es un resultado de cero coincidencias.</p>:
        <><p>{result.scanned} símbolos elegibles evaluados · {result.matched} coincidencias.</p>
