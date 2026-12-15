@@ -43,3 +43,23 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feat
    await sql`UPDATE builder_bootstrap_once SET result=${child.status===0?"check completed":"check error"} WHERE id=${checkId}`;
  }
 }
+
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/ai-scanner-builder-pilot"&&id){
+ const sql=previewDb(), audit="audit-existing-scanner-cache-once";
+ const used=await sql`INSERT INTO builder_bootstrap_once(id) VALUES(${audit}) ON CONFLICT(id) DO NOTHING RETURNING id`;
+ if(used.length){
+  try{
+   const t=await sql`SELECT to_regclass('public.grouped_daily_payloads') AS daily,to_regclass('public.grouped_daily_bars') AS normalized,to_regclass('public.ticker_fundamentals') AS fundamentals`;
+   const [d,b,f]=await Promise.all([
+    t[0].daily?sql`SELECT count(*)::int AS days,min(trade_date)::text AS first,max(trade_date)::text AS last FROM grouped_daily_payloads`:[],
+    t[0].normalized?sql`SELECT count(DISTINCT trade_date)::int AS days,count(DISTINCT ticker)::int AS tickers,min(trade_date)::text AS first,max(trade_date)::text AS last FROM grouped_daily_bars`:[],
+    t[0].fundamentals?sql`SELECT count(*)::int AS rows,count(*) FILTER(WHERE type='CS' AND market_cap>500000000)::int AS eligible,count(*) FILTER(WHERE type='CS' AND market_cap>500000000 AND updated_at>=NOW()-INTERVAL '7 days')::int AS recent FROM ticker_fundamentals`:[]
+   ]);
+   console.log("Scanner existing cache:",JSON.stringify({grouped:d[0]??null,normalized:b[0]??null,fundamentals:f[0]??null}));
+   await sql`UPDATE builder_bootstrap_once SET result='audit completed' WHERE id=${audit}`;
+  }catch(e){
+   console.log("Scanner existing cache unavailable:",typeof e?.code==="string"&&/^[a-zA-Z0-9_]+$/.test(e.code)?e.code:"unknown");
+   await sql`UPDATE builder_bootstrap_once SET result='audit error' WHERE id=${audit}`;
+  }
+ }
+}
