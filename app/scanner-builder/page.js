@@ -37,6 +37,7 @@ export default function ScannerBuilder() {
     <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
       <button disabled={busy||!prompt.trim()} onClick={()=>request("translate")}>Generar reglas con IA</button>
       <button disabled={busy} onClick={()=>request("example")}>Cargar ejemplo Buy the Dip</button>
+      <button disabled={busy} onClick={()=>request("breakout")}>Cargar máximo 52 semanas + volumen</button>
     </div>
     {rule&&<section><h2>Reglas para revisar</h2>
       <p>{meta?.mode==="demo"?"Plantilla de prueba":"Propuesta de la IA"} · Versión {meta?.version}</p>
@@ -47,6 +48,8 @@ export default function ScannerBuilder() {
             <input type="number" step={k==="nearPct"?".1":"1"} value={rule[k]??""}
               onChange={e=>{const v=e.target.value;setRule(r=>({...r,[k]:v===""?null:Number(v)}));setData(null);}}/>
           </label>)}
+          <label><input type="checkbox" checked={rule.breakout52Week} onChange={e=>{setRule(r=>({...r,breakout52Week:e.target.checked}));setData(null);}}/> Cierre por encima del máximo de 52 semanas</label>
+          <label><input type="checkbox" checked={rule.maxVolume10} onChange={e=>{setRule(r=>({...r,maxVolume10:e.target.checked}));setData(null);}}/> Mayor volumen de las últimas 10 ruedas</label>
         </fieldset>
         <label>Símbolos (máximo 2)<br/><input value={tickers} onChange={e=>{setTickers(e.target.value);setData(null);}}/></label>
         <p><button disabled={busy||!tickers.trim()} onClick={()=>request("scan")}>Ejecutar escáner</button></p>
