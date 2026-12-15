@@ -11,7 +11,7 @@ const fields=[
 const labels={candidate:"Cumple",excluded:"No cumple",missing:"Datos insuficientes"};
 
 export default function ScannerBuilder() {
-  const [token,setToken]=useState(""), [prompt,setPrompt]=useState(""),
+  const [prompt,setPrompt]=useState(""),
     [tickers,setTickers]=useState("AAPL MSFT"), [rule,setRule]=useState(null),
     [data,setData]=useState(null), [error,setError]=useState(""), [busy,setBusy]=useState(false),
     [meta,setMeta]=useState(null);
@@ -20,7 +20,7 @@ export default function ScannerBuilder() {
     if(action!=="scan"){setRule(null);setMeta(null);}
     try {
       const res=await fetch("/api/scanner-builder",{ method:"POST",
-        headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+        headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,prompt,tickers,rule})});
       const payload=await res.json();
       if(!res.ok) throw new Error(payload.error);
@@ -32,12 +32,11 @@ export default function ScannerBuilder() {
   return <main style={{maxWidth:820,margin:"2rem auto",padding:"0 1rem",display:"grid",gap:16}}>
     <header><p>Piloto privado · Acciones de EE. UU.</p><h1>Creador de escáneres</h1>
       <p>Describe el filtro, revisa las reglas y prueba con hasta dos símbolos. Solo velas diarias cerradas.</p></header>
-    <label>Token del piloto<br/><input type="password" value={token} onChange={e=>setToken(e.target.value)} autoComplete="off"/></label>
     <label>¿Qué quieres encontrar?<br/><textarea rows={4} maxLength={1000} style={{width:"100%"}} value={prompt} onChange={e=>setPrompt(e.target.value)}
       placeholder="Tres velas rojas seguidas, por encima de la SMA200 y cerca de un mínimo previo."/></label>
     <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
-      <button disabled={busy||!token||!prompt.trim()} onClick={()=>request("translate")}>Generar reglas con IA</button>
-      <button disabled={busy||!token} onClick={()=>request("example")}>Cargar ejemplo Buy the Dip</button>
+      <button disabled={busy||!prompt.trim()} onClick={()=>request("translate")}>Generar reglas con IA</button>
+      <button disabled={busy} onClick={()=>request("example")}>Cargar ejemplo Buy the Dip</button>
     </div>
     {rule&&<section><h2>Reglas para revisar</h2>
       <p>{meta?.mode==="demo"?"Plantilla de prueba":"Propuesta de la IA"} · Versión {meta?.version}</p>
@@ -50,7 +49,7 @@ export default function ScannerBuilder() {
           </label>)}
         </fieldset>
         <label>Símbolos (máximo 2)<br/><input value={tickers} onChange={e=>{setTickers(e.target.value);setData(null);}}/></label>
-        <p><button disabled={busy||!token||!tickers.trim()} onClick={()=>request("scan")}>Ejecutar escáner</button></p>
+        <p><button disabled={busy||!tickers.trim()} onClick={()=>request("scan")}>Ejecutar escáner</button></p>
       </>}
     </section>}
     {busy&&<p aria-live="polite">Consultando…</p>}
