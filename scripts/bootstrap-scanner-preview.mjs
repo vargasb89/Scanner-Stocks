@@ -13,3 +13,12 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feat
     console.log("Scanner bootstrap:",result);
   }else console.log("Scanner bootstrap already attempted for this run.");
 }
+
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/ai-scanner-builder-pilot"&&id){
+ const sql=previewDb(), smokeId="user-breakout-smoke-20261214";
+ const used=await sql`INSERT INTO builder_bootstrap_once(id) VALUES(${smokeId}) ON CONFLICT(id) DO NOTHING RETURNING id`;
+ if(used.length){
+  const child=spawnSync(process.execPath,["scripts/smoke-scanner-rule.mjs"],{stdio:"inherit",timeout:45000});
+  await sql`UPDATE builder_bootstrap_once SET result=${child.status===0?"smoke completed":"smoke error"} WHERE id=${smokeId}`;
+ }
+}
