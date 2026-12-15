@@ -22,3 +22,15 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feat
   await sql`UPDATE builder_bootstrap_once SET result=${child.status===0?"smoke completed":"smoke error"} WHERE id=${smokeId}`;
  }
 }
+
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/ai-scanner-builder-pilot"&&id){
+ const sql=previewDb(), checkId="minute-dec14-smoke-and-rule-diagnosis";
+ const used=await sql`INSERT INTO builder_bootstrap_once(id) VALUES(${checkId}) ON CONFLICT(id) DO NOTHING RETURNING id`;
+ if(used.length){
+   const minute=spawnSync(process.execPath,["scripts/seed-scanner-minute-day.mjs","2026-12-14","2"],{
+     stdio:"inherit",timeout:85000,env:{...process.env,SCANNER_IMPORT_ISOLATED_NEON:"true",SCANNER_MINUTE_INTERNAL_SMOKE:"true"}});
+   const rule=spawnSync(process.execPath,["scripts/smoke-scanner-rule.mjs"],{stdio:"inherit",timeout:45000});
+   const label=minute.status===0&&rule.status===0?"checks completed":"check error";
+   await sql`UPDATE builder_bootstrap_once SET result=${label} WHERE id=${checkId}`;
+ }
+}
