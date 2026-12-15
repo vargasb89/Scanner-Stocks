@@ -14,18 +14,20 @@ let nextScan = 0;
 function isAllowed(request) {
   const key = process.env.SCANNER_BUILDER_ACCESS_TOKEN;
   const supplied = request.headers.get("authorization")?.slice(7) ?? "";
-  if(process.env.SCANNER_BUILDER_ENABLED !== "true" || !key || key.length < 24 ||
+  if(process.env.VERCEL_ENV === "production" || process.env.SCANNER_BUILDER_ENABLED !== "true" || !key || key.length < 24 ||
       !request.headers.get("authorization")?.startsWith("Bearer ")) return false;
   const a=Buffer.from(key), b=Buffer.from(supplied);
   return a.length===b.length && timingSafeEqual(a,b);
 }
 
 async function translate(prompt) {
-  if (!process.env.OPENAI_API_KEY || !process.env.SCANNER_BUILDER_MODEL)
+  const apiKey = process.env.OPENAI_API_KEY || (process.env.VERCEL_ENV === "preview" ? process.env.scanner : undefined);
+  const model = process.env.SCANNER_BUILDER_MODEL || "gpt-5-mini";
+  if (!apiKey)
     return {status:503, error:"Modelo no configurado. Puedes probar con el ejemplo o editar sus parámetros."};
   const response=await fetch("https://api.openai.com/v1/responses",{
-    method:"POST", headers:{Authorization:"Bearer "+process.env.OPENAI_API_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({model:process.env.SCANNER_BUILDER_MODEL,store:false,max_output_tokens:1600,
+    method:"POST", headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},
+    body:JSON.stringify({model,reasoning:{effort:"minimal"},store:false,max_output_tokens:1600,
       instructions:policy.instructions,input:prompt,
       text:{format:{type:"json_schema",name:"daily_scanner",strict:true,schema}}}),
     signal:AbortSignal.timeout(12000)
