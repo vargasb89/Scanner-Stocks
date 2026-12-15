@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import { Activity, ScanSearch, Sparkles } from "lucide-react";
+import s from "../scanner/scanner.module.css";
+import v from "./builder.module.css";
 
 const ops={add:"+",sub:"−",mul:"×",div:"÷",pct_change:"variación % de",gt:">",gte:"≥",lt:"<",lte:"≤",eq:"=",and:"Y",or:"O",not:"NO",lag:"Desplazar",sma:"Media",max:"Máximo",min:"Mínimo",sum:"Suma",std:"Desviación estándar",every:"Todas cumplen",count:"Contar"};
 const fieldNames={open:"Apertura",high:"Máximo",low:"Mínimo",close:"Cierre",volume:"Volumen negociado",marketCap:"Capitalización"};
@@ -25,25 +28,41 @@ export default function ScannerBuilder(){
    }catch(e){setError(e.message||"No se pudo completar el escaneo.");}
    finally{setStage("");}
  }
- return <main style={{maxWidth:820,margin:"2rem auto",padding:"0 1rem",display:"grid",gap:16}}>
-   <header><p>Piloto privado · Acciones de EE. UU. · Capitalización &gt; US$500 M</p><h1>Creador de escáneres</h1>
-    <p>Escribe qué quieres encontrar. La IA arma la regla y el escáner busca en el universo disponible, sin que elijas los símbolos.</p></header>
-   <label>¿Qué quieres encontrar?<br/><textarea rows={4} maxLength={1000} style={{width:"100%"}} value={prompt} onChange={e=>setPrompt(e.target.value)}
-     placeholder="Acciones que cierren por encima del máximo de 52 semanas y negocien el mayor volumen de las últimas 10 ruedas."/></label>
-   <p><button disabled={Boolean(stage)||!prompt.trim()} onClick={run}>Buscar acciones</button></p>
-   {stage&&<p aria-live="polite">{stage}</p>}
-   {rule&&<section><h2>{rule.ready?"Regla interpretada":"La regla necesita una aclaración"}</h2><p>{rule.notes}</p>
-     {rule.version===2&&rule.ready&&<><h3>Pseudocódigo</h3><pre style={{whiteSpace:"pre-wrap"}}>{rule.nodes.map((n,i)=>"#"+(i+1)+" = "+describe(n)).concat("COINCIDE si #"+(rule.root+1)).join("\n")}</pre></>}</section>}
-   {error&&<p role="alert">{error}</p>}
-   {result&&<section aria-live="polite"><h2>Resultados</h2>
-     {result.session&&<p>Rueda: {result.session} · Datos de Massive · Censo de capitalización: {result.coverage.asOf??"sin fecha"}</p>}
-     {result.session>="2026-12-07"&&<p>Desde el 7 de diciembre el volumen diario incluye 23 horas. Una condición que combine ambos regímenes queda sin datos comparables.</p>}
-     {result.scanned===undefined?
-       <p>El universo aún no está listo. {result.coverage.roster}/{result.coverage.expected} símbolos censados, {result.coverage.pending} pendientes de capitalización y {result.coverage.gaps} fechas pendientes. No es un resultado de cero coincidencias.</p>:
-       <><p>{result.scanned} símbolos elegibles evaluados · {result.matched} coincidencias.</p>
-       {!result.complete&&<p>Cobertura parcial: {result.missing} símbolos elegibles con datos insuficientes y {result.coverage.unknown} símbolos sin capitalización verificable.</p>}
-       {result.matched>result.rows.length&&<p>Mostrando las primeras {result.rows.length} coincidencias por símbolo.</p>}
-       <ul>{result.rows.map(row=><li key={row.ticker}><strong>{row.ticker}</strong>{row.name?" · "+row.name:""}{row.close!=null?" · Cierre: "+row.close:""}</li>)}</ul></>}
-   </section>}
+ const compact=new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2});
+ const fmt=(n)=>Number.isFinite(n)?compact.format(n):"—";
+ return <main className={s.app}>
+   <header className={s.topbar}><a className={s.brand} href="/scanner"><span className={s.mark}><Activity size={33}/></span><span>Momentum Screener<small>PERSONAL WORKSPACE</small></span></a>
+     <div className={s.account}><i/>Massive<span className={s.avatar}>BV</span></div></header>
+   <nav className={s.nav} aria-label="Principal"><a href="/scanner">Scanner</a><a href="/runs">DayTrade · Corridas</a><a href="/short-squeeze">Short Squeeze</a><a href="/buy-the-dip">Buy the Dip</a><a href="/scanner-builder" className={s.active} aria-current="page">Scanner con IA</a></nav>
+   <header className={v.heading}><h1>Scanner con IA</h1><p>Acciones de EE. UU. · Capitalización superior a US$500 M · Velas diarias cerradas</p></header>
+   <div className={v.workspace}>
+     <section className={s.panel+" "+v.panel}><header className={s.panelHead}><h2><Sparkles size={13}/>Estrategia</h2><span className={s.badge}>PILOTO PRIVADO</span></header>
+       <form className={v.promptForm} onSubmit={e=>{e.preventDefault();if(prompt.trim()&&!stage)run();}}>
+         <label htmlFor="scanner-prompt">¿Qué acciones quieres encontrar?</label>
+         <textarea id="scanner-prompt" rows={4} maxLength={1000} value={prompt} onChange={e=>setPrompt(e.target.value)}
+          placeholder="Acciones que cierren por encima del máximo de 52 semanas y negocien el mayor volumen de las últimas 10 ruedas." required/>
+         <button className={v.primary} disabled={Boolean(stage)||!prompt.trim()}><ScanSearch size={15}/>Buscar acciones</button>
+         {stage&&<p className={v.status} aria-live="polite">{stage}</p>}
+         {error&&<p className={s.error} role="alert">{error}</p>}
+         {rule&&<div className={v.ruleBlock}>
+           <span className={v.sectionLabel}>{rule.ready?"REGLA INTERPRETADA":"REGLA POR ACLARAR"}</span><span>{rule.notes}</span>
+           {rule.version===2&&rule.ready&&<><span className={v.sectionLabel}>PSEUDOCÓDIGO</span><pre className={v.ruleCode}>{rule.nodes.map((n,i)=>"#"+(i+1)+" = "+describe(n)).concat("COINCIDE si #"+(rule.root+1)).join("\n")}</pre></>}
+         </div>}
+       </form>
+     </section>
+     <section className={s.panel+" "+v.panel} aria-live="polite"><header className={s.panelHead}><h2><Activity size={13}/>Coincidencias</h2><span className={s.badge}>CIERRE DIARIO</span></header>
+       {!result?<div className={s.empty}><ScanSearch size={25}/><strong>{stage?"Ejecutando búsqueda":"Sin escaneo todavía"}</strong><p>Escribe una estrategia para buscar en el universo disponible. No necesitas elegir símbolos.</p></div>:
+       <div className={v.body}>
+         {result.session&&<p>Rueda: {result.session} · Massive · Censo de capitalización: {result.coverage.asOf??"sin fecha"}</p>}
+         {result.session>="2026-12-07"&&<p className={s.notice+" "+v.message}>Desde el 7 de diciembre, el volumen diario incluye 23 horas. No se mezclan los dos periodos en una misma comparación.</p>}
+         {result.scanned===undefined?<p className={s.notice+" "+v.message}>Universo aún en carga: {result.coverage.roster}/{result.coverage.expected} símbolos censados, {result.coverage.pending} capitalizaciones y {result.coverage.gaps} fechas pendientes. No equivale a cero coincidencias.</p>:
+         <><div className={v.resultStats}><div><span>Evaluados</span><strong>{result.scanned}</strong></div><div><span>Coincidencias</span><strong>{result.matched}</strong></div><div><span>Datos insuficientes</span><strong>{result.missing}</strong></div></div>
+          {!result.complete&&<p className={s.notice+" "+v.message}>Cobertura parcial. {result.coverage.unknown} símbolos sin capitalización verificable, aparte de los elegibles con datos insuficientes.</p>}
+          {result.matched>result.rows.length&&<p>Primeras {result.rows.length} coincidencias por símbolo.</p>}
+          {result.rows.length>0&&<div className={s.scroll}><table className={s.table}><thead><tr><th>Símbolo</th><th>Cierre</th><th>Capitalización</th></tr></thead><tbody>{result.rows.map(row=><tr key={row.ticker}><td><a className={s.ticker} href={"/scanner?ticker="+encodeURIComponent(row.ticker)+"#chart"}><strong>{row.ticker}</strong><small>{row.name}</small></a></td><td>{row.close?.toFixed(2)??"—"}</td><td>{fmt(row.marketCap)}</td></tr>)}</tbody></table></div>}</>}
+       </div>}
+     </section>
+   </div>
+   <footer className={s.footer}><span>Fuente: Massive · Vista preliminar</span><span>Solo escaneo · No envía órdenes</span></footer>
  </main>;
 }
