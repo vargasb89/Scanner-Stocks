@@ -63,3 +63,12 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feat
   }
  }
 }
+
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/ai-scanner-builder-pilot"&&id){
+ const sql=previewDb(), checkId="daily-sample-24-cap-qualified";
+ const used=await sql`INSERT INTO builder_bootstrap_once(id) VALUES(${checkId}) ON CONFLICT(id) DO NOTHING RETURNING id`;
+ if(used.length){
+   const child=spawnSync(process.execPath,["scripts/seed-scanner-daily-sample.mjs"],{stdio:"inherit",timeout:1000000});
+   await sql`UPDATE builder_bootstrap_once SET result=${child.status===0?"sample job finished":"sample job stopped"} WHERE id=${checkId}`;
+ }
+}
