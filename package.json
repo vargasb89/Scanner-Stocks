@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/bootstrap-scanner-preview.mjs && next build",
     "start": "next start",
     "lint": "next lint",
     "test": "node --test"
