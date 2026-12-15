@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { cached, validTicker } from "@/lib/market-data";
 import { fetchTickerDailyRange, fetchTickerDetails } from "@/lib/massive";
 import { sessionCeiling } from "@/lib/strategies/buy-the-dip-data";
@@ -12,12 +11,12 @@ const shift = (day,n) => new Date(Date.parse(day+"T00:00:00Z")+n*86400000).toISO
 let nextScan = 0;
 
 function isAllowed(request) {
-  const key = process.env.SCANNER_BUILDER_ACCESS_TOKEN;
-  const supplied = request.headers.get("authorization")?.slice(7) ?? "";
-  if(process.env.VERCEL_ENV === "production" || process.env.SCANNER_BUILDER_ENABLED !== "true" || !key || key.length < 24 ||
-      !request.headers.get("authorization")?.startsWith("Bearer ")) return false;
-  const a=Buffer.from(key), b=Buffer.from(supplied);
-  return a.length===b.length && timingSafeEqual(a,b);
+  // This pilot relies on the project's Vercel Authentication. Refuse local,
+  // production, and custom hosts; do not expose through an unprotected domain.
+  if (process.env.VERCEL_ENV !== "preview" || process.env.SCANNER_BUILDER_ENABLED !== "true") return false;
+  const host = new URL(request.url).hostname;
+  const exact = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL];
+  return host.endsWith(".vercel.app") && exact.includes(host);
 }
 
 async function translate(prompt) {
