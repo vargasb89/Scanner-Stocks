@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dipPreset, evaluate, validateRule } from "../lib/scanner-builder.js";
+import { breakoutPreset, dipPreset, evaluate, validateRule } from "../lib/scanner-builder.js";
 import { evaluateDip } from "../lib/strategies/buy-the-dip.js";
 
 const dates=Array.from({length:210},(_,i)=>new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10));
@@ -28,4 +28,16 @@ test("custom parameter changes eligibility and unready rules cannot run",()=>{
   const noMatch=evaluate({...dipPreset,nearPct:.2},{bars,dates,marketCap:900_000_000});
   assert.equal(noMatch.status,"excluded");
   assert.throws(()=>evaluate({...dipPreset,ready:false},{bars,dates,marketCap:900_000_000}));
+});
+
+test("breakout excludes the current candle from the high and rejects a volume tie",()=>{
+  const ds=Array.from({length:253},(_,i)=>new Date(Date.UTC(2025,0,1+i)).toISOString().slice(0,10));
+  const bs=ds.map((date,i)=>({date,high:i===252?120:100,close:i===252?110:99,volume:i===252?101:100}));
+  const check=()=>evaluate(breakoutPreset,{bars:bs,dates:ds,marketCap:800e6}).status;
+  assert.equal(check(),"candidate");
+  bs[252].volume=100;
+  assert.equal(check(),"excluded");
+  bs[252].volume=101;
+  bs[0].high=undefined;
+  assert.equal(check(),"missing");
 });
