@@ -34,3 +34,12 @@ if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feat
    await sql`UPDATE builder_bootstrap_once SET result=${label} WHERE id=${checkId}`;
  }
 }
+
+if(process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="feature/ai-scanner-builder-pilot"&&id){
+ const sql=previewDb(), checkId="daily-rule-root-fix-once";
+ const used=await sql`INSERT INTO builder_bootstrap_once(id) VALUES(${checkId}) ON CONFLICT(id) DO NOTHING RETURNING id`;
+ if(used.length){
+   const child=spawnSync(process.execPath,["scripts/smoke-scanner-rule.mjs"],{stdio:"inherit",timeout:45000});
+   await sql`UPDATE builder_bootstrap_once SET result=${child.status===0?"check completed":"check error"} WHERE id=${checkId}`;
+ }
+}
