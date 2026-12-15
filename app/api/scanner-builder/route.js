@@ -1,8 +1,7 @@
-import { sessionCeiling } from "@/lib/strategies/buy-the-dip-data";
 import { policy } from "@/lib/scanner-builder-config";
 import { breakoutPreset, dipPreset, evaluate, validateRule } from "@/lib/scanner-builder";
 import { expressionInstructions, expressionSchema, validateExpression, evaluateExpression } from "@/lib/scanner-expression";
-import { previewDb, scanUniverse } from "@/lib/scanner-universe";
+import { availableThrough, previewDb, scanUniverse } from "@/lib/scanner-universe";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -74,7 +73,7 @@ export async function POST(request) {
   if (Date.now()<nextScan) return format({error:"Hay un escaneo reciente. Espera unos segundos y reintenta."},429);
   nextScan=Date.now()+8000;
   try {
-    const ceiling=shift(sessionCeiling(new Date()),-1), from=shift(ceiling,-459);
+    const ceiling=availableThrough(), from=shift(ceiling,-459);
     const sql=previewDb();
     const payload=await scanUniverse({sql,from,to:ceiling,evaluate:(source)=>{
       return rule.version===2?evaluateExpression(rule,source):evaluate(rule,source);
